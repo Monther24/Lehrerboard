@@ -1,0 +1,1559 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>LehrerBoard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,300;0,400;0,600;1,300&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root {
+  --bg: #FAFAF7;
+  --surface: #FFFFFF;
+  --surface2: #F2F1EC;
+  --border: rgba(40,35,20,0.10);
+  --border-md: rgba(40,35,20,0.18);
+  --text: #1C1A14;
+  --text2: #6A6354;
+  --text3: #A89F90;
+  --accent: #2C5F8A;
+  --accent-light: #EDF3FA;
+  --green: #1E7A50;
+  --green-light: #EAF5EE;
+  --amber: #8C5A10;
+  --amber-light: #FDF3E2;
+  --red: #962828;
+  --red-light: #FDF0F0;
+  --purple: #5A3D95;
+  --purple-light: #F0ECFB;
+  --r: 10px; --rl: 14px; --rxl: 20px;
+  --shadow: 0 1px 3px rgba(0,0,0,0.06), 0 4px 14px rgba(0,0,0,0.05);
+  --shadow-lg: 0 4px 16px rgba(0,0,0,0.10), 0 12px 40px rgba(0,0,0,0.08);
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);font-size:14px;line-height:1.6;min-height:100vh;}
+h1,h2,h3,h4{font-family:'Fraunces',serif;font-weight:400;line-height:1.2;}
+
+/* ── SCREEN SYSTEM ── */
+.screen{display:none;min-height:100vh;}
+.screen.active{display:flex;}
+
+/* ── LOGIN ── */
+#screen-login{
+  align-items:center;justify-content:center;
+  background:var(--bg);
+  background-image:radial-gradient(ellipse at 20% 50%, rgba(44,95,138,0.06) 0%, transparent 60%),
+                   radial-gradient(ellipse at 80% 20%, rgba(90,61,149,0.05) 0%, transparent 50%);
+}
+.login-box{
+  width:420px;max-width:96vw;
+  background:var(--surface);border:1px solid var(--border-md);
+  border-radius:var(--rxl);box-shadow:var(--shadow-lg);
+  padding:40px 36px;
+}
+.login-logo{margin-bottom:32px;}
+.login-logo h1{font-size:32px;color:var(--text);}
+.login-logo p{font-size:13px;color:var(--text3);margin-top:4px;}
+.login-tabs{display:flex;gap:0;border:1px solid var(--border-md);border-radius:var(--r);overflow:hidden;margin-bottom:24px;}
+.login-tab{flex:1;padding:9px;border:none;background:transparent;cursor:pointer;font-family:'DM Sans';font-size:13px;font-weight:500;color:var(--text2);transition:all .15s;}
+.login-tab.active{background:var(--accent);color:white;}
+.login-form{display:none;}
+.login-form.active{display:block;}
+.field{margin-bottom:14px;}
+.field label{font-size:12px;font-weight:500;color:var(--text2);display:block;margin-bottom:5px;}
+.field input{width:100%;padding:10px 14px;border:1px solid var(--border-md);border-radius:var(--r);font-size:14px;font-family:'DM Sans';color:var(--text);background:var(--surface);outline:none;transition:border-color .15s;}
+.field input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(44,95,138,0.10);}
+.pin-row{display:flex;gap:8px;justify-content:center;margin:8px 0;}
+.pin-digit{width:52px;height:58px;border:1px solid var(--border-md);border-radius:var(--r);text-align:center;font-size:22px;font-family:'Fraunces';letter-spacing:0;background:var(--surface);color:var(--text);outline:none;transition:all .15s;}
+.pin-digit:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(44,95,138,0.12);}
+.btn{padding:10px 20px;border-radius:var(--r);border:1px solid var(--border-md);background:var(--surface);color:var(--text);cursor:pointer;font-size:13.5px;font-family:'DM Sans';font-weight:500;transition:all .12s;display:inline-flex;align-items:center;gap:7px;}
+.btn:hover{background:var(--surface2);}
+.btn-primary{background:var(--accent);color:white;border-color:var(--accent);}
+.btn-primary:hover{background:#1e4d78;}
+.btn-full{width:100%;justify-content:center;}
+.btn-sm{padding:6px 13px;font-size:12.5px;}
+.btn-ghost{border-color:transparent;background:transparent;}
+.btn-ghost:hover{background:var(--surface2);}
+.btn-danger{background:var(--red-light);color:var(--red);border-color:transparent;}
+.err{background:var(--red-light);color:var(--red);border-radius:var(--r);padding:10px 14px;font-size:13px;margin-bottom:14px;display:none;}
+.err.show{display:block;}
+
+/* ── SHELL ── */
+#screen-lehrer,#screen-schueler{flex-direction:row;}
+.sidebar{width:220px;flex-shrink:0;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow-y:auto;height:100vh;position:sticky;top:0;}
+.main-area{flex:1;display:flex;flex-direction:column;height:100vh;overflow:hidden;}
+.topbar{height:56px;flex-shrink:0;background:var(--surface);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 24px;}
+.content{flex:1;overflow-y:auto;padding:28px;}
+
+/* sidebar */
+.logo-wrap{padding:18px 16px 14px;border-bottom:1px solid var(--border);}
+.logo-wrap h2{font-size:22px;color:var(--text);}
+.logo-wrap span{font-size:11px;color:var(--text3);}
+.nav-group{padding:8px 0;}
+.nav-section{font-size:10px;letter-spacing:.07em;text-transform:uppercase;color:var(--text3);padding:6px 16px 3px;font-weight:500;}
+.nav-item{display:flex;align-items:center;gap:9px;padding:8px 16px;cursor:pointer;font-size:13.5px;color:var(--text2);border-left:2.5px solid transparent;transition:all .12s;position:relative;}
+.nav-item:hover{background:var(--bg);color:var(--text);}
+.nav-item.active{background:var(--accent-light);color:var(--accent);border-left-color:var(--accent);font-weight:500;}
+.nav-icon{width:18px;text-align:center;font-size:14px;}
+.nav-badge{margin-left:auto;background:var(--red);color:white;font-size:10px;font-weight:600;border-radius:10px;padding:1px 6px;min-width:18px;text-align:center;}
+.sidebar-footer{margin-top:auto;padding:14px 16px;border-top:1px solid var(--border);}
+.avatar{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;flex-shrink:0;}
+
+/* page */
+.page{display:none;}
+.page.active{display:block;animation:fadeUp .18s ease;}
+@keyframes fadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+
+/* cards */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--rl);box-shadow:var(--shadow);padding:20px;margin-bottom:16px;}
+.card-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;}
+.card-title{font-size:16px;font-family:'Fraunces';}
+
+/* stats */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px;}
+.stat{background:var(--surface);border:1px solid var(--border);border-radius:var(--rl);padding:16px;box-shadow:var(--shadow);}
+.stat-lbl{font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px;}
+.stat-val{font-size:26px;font-family:'Fraunces';color:var(--text);}
+.stat-sub{font-size:11px;margin-top:4px;color:var(--text3);}
+
+/* grid */
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;}
+
+/* list rows */
+.list-item{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--border);}
+.list-item:last-child{border-bottom:none;}
+.li-icon{width:36px;height:36px;border-radius:var(--r);display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0;}
+.li-info{flex:1;min-width:0;}
+.li-name{font-size:13.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.li-sub{font-size:11.5px;color:var(--text3);margin-top:1px;}
+.li-right{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;}
+
+/* badges */
+.badge{font-size:11px;font-weight:500;padding:3px 9px;border-radius:20px;display:inline-flex;align-items:center;gap:4px;}
+.b-green{background:var(--green-light);color:var(--green);}
+.b-amber{background:var(--amber-light);color:var(--amber);}
+.b-red{background:var(--red-light);color:var(--red);}
+.b-blue{background:var(--accent-light);color:var(--accent);}
+.b-gray{background:var(--surface2);color:var(--text2);}
+.b-purple{background:var(--purple-light);color:var(--purple);}
+
+/* progress */
+.pbar{height:5px;background:var(--surface2);border-radius:3px;overflow:hidden;}
+.pbar-fill{height:100%;border-radius:3px;background:var(--accent);transition:width .4s ease;}
+
+/* form */
+.fg{margin-bottom:14px;}
+.fg label{font-size:12px;font-weight:500;color:var(--text2);display:block;margin-bottom:5px;}
+.fi,.fs,.ft{width:100%;padding:9px 12px;border:1px solid var(--border-md);border-radius:var(--r);font-size:13.5px;font-family:'DM Sans';color:var(--text);background:var(--surface);outline:none;transition:border-color .12s;}
+.fi:focus,.fs:focus,.ft:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(44,95,138,0.09);}
+.ft{resize:vertical;min-height:90px;}
+
+/* modal */
+.overlay{display:none;position:fixed;inset:0;background:rgba(20,15,5,.45);z-index:200;align-items:center;justify-content:center;backdrop-filter:blur(2px);}
+.overlay.open{display:flex;}
+.modal{background:var(--surface);border-radius:var(--rxl);border:1px solid var(--border);box-shadow:var(--shadow-lg);padding:28px;width:540px;max-width:96vw;max-height:90vh;overflow-y:auto;animation:fadeUp .18s ease;}
+.modal-title{font-size:22px;font-family:'Fraunces';margin-bottom:20px;}
+.modal-foot{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;padding-top:16px;border-top:1px solid var(--border);}
+
+/* drop zone */
+.dropz{border:2px dashed var(--border-md);border-radius:var(--r);padding:22px;text-align:center;cursor:pointer;transition:all .15s;color:var(--text3);}
+.dropz:hover,.dropz.over{border-color:var(--accent);background:var(--accent-light);color:var(--accent);}
+.file-chip{display:inline-flex;align-items:center;gap:6px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:4px 10px;font-size:12px;margin:3px;}
+.fc-rm{cursor:pointer;color:var(--text3);}
+.fc-rm:hover{color:var(--red);}
+
+/* pin display */
+.pin-display{background:var(--accent);color:white;border-radius:var(--r);padding:10px 16px;font-size:18px;font-family:'Fraunces';letter-spacing:.25em;display:inline-block;}
+
+/* tabs */
+.tabs{display:flex;gap:2px;background:var(--surface2);border-radius:var(--r);padding:3px;margin-bottom:20px;}
+.tab{flex:1;padding:7px;border-radius:8px;border:none;background:transparent;cursor:pointer;font-size:13px;font-family:'DM Sans';font-weight:500;color:var(--text2);transition:all .12s;}
+.tab.active{background:var(--surface);color:var(--accent);box-shadow:var(--shadow);}
+.tc{display:none;}
+.tc.active{display:block;}
+
+/* toast */
+.toast-wrap{position:fixed;bottom:24px;right:24px;z-index:999;display:flex;flex-direction:column;gap:8px;}
+.toast{background:var(--text);color:white;padding:11px 17px;border-radius:var(--r);font-size:13px;box-shadow:var(--shadow-lg);display:flex;align-items:center;gap:8px;animation:fadeUp .2s ease;max-width:300px;}
+
+/* setup banner */
+.setup-banner{background:linear-gradient(135deg,#f0ecfb,#edf3fa);border:1px solid rgba(90,61,149,.15);border-radius:var(--rl);padding:20px;margin-bottom:20px;}
+.setup-banner h3{font-size:18px;color:var(--purple);margin-bottom:10px;}
+.setup-step{display:flex;gap:12px;margin-bottom:10px;align-items:flex-start;}
+.step-num{width:24px;height:24px;border-radius:50%;background:var(--purple);color:white;font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px;}
+.setup-step p{font-size:13px;color:var(--text2);line-height:1.6;}
+.setup-step code{background:rgba(90,61,149,.1);color:var(--purple);padding:1px 6px;border-radius:4px;font-size:12px;font-family:monospace;}
+
+/* schueler portal */
+.portal-hero{background:var(--accent);color:white;border-radius:var(--rl);padding:24px;margin-bottom:20px;position:relative;overflow:hidden;}
+.portal-hero::before{content:'';position:absolute;right:-40px;top:-40px;width:160px;height:160px;border-radius:50%;background:rgba(255,255,255,.06);}
+.portal-hero h2{font-size:26px;margin-bottom:4px;}
+.portal-hero p{font-size:13px;opacity:.8;}
+.aufgabe-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--rl);box-shadow:var(--shadow);padding:20px;margin-bottom:12px;cursor:pointer;transition:all .15s;}
+.aufgabe-card:hover{box-shadow:var(--shadow-lg);transform:translateY(-1px);}
+.aufgabe-card.erledigt{opacity:.7;}
+.task-type-pill{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:500;padding:4px 10px;border-radius:20px;margin-bottom:10px;}
+
+/* inline aufgabe */
+.aufgabe-detail{background:var(--bg);border-radius:var(--r);padding:16px;margin:12px 0;font-size:13.5px;color:var(--text2);line-height:1.7;}
+.lueckentext{display:inline;border-bottom:2px solid var(--accent);min-width:80px;outline:none;padding:0 4px;font-size:14px;font-family:'DM Sans';color:var(--accent);background:transparent;}
+.lueckentext:focus{background:var(--accent-light);}
+.abgabe-area{margin-top:14px;}
+.abgabe-area .ft{min-height:120px;}
+
+/* table */
+table{width:100%;border-collapse:collapse;font-size:13px;}
+thead th{text-align:left;font-weight:500;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--text3);padding:8px 12px;border-bottom:1px solid var(--border);}
+tbody td{padding:10px 12px;border-bottom:1px solid var(--border);vertical-align:middle;}
+tbody tr:last-child td{border-bottom:none;}
+tbody tr:hover{background:var(--bg);}
+
+/* grade */
+.grade{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;}
+.g1{background:var(--green-light);color:var(--green);}
+.g2{background:var(--accent-light);color:var(--accent);}
+.g3{background:var(--amber-light);color:var(--amber);}
+.g4{background:var(--red-light);color:var(--red);}
+
+/* empty */
+.empty{text-align:center;padding:40px 20px;color:var(--text3);}
+.empty-icon{font-size:36px;margin-bottom:10px;}
+
+::-webkit-scrollbar{width:5px;}
+::-webkit-scrollbar-thumb{background:var(--border-md);border-radius:3px;}
+
+/* responsive */
+@media(max-width:700px){
+  .stats{grid-template-columns:1fr 1fr;}
+  .g2{grid-template-columns:1fr;}
+  .sidebar{width:0;overflow:hidden;}
+}
+</style>
+</head>
+<body>
+
+<!-- ════════════════════════════════════
+     SCREEN 1: LOGIN
+════════════════════════════════════ -->
+<div class="screen active" id="screen-login">
+  <div class="login-box">
+    <div class="login-logo">
+      <h1>LehrerBoard</h1>
+      <p>Deine Unterrichtsplattform</p>
+    </div>
+    <div class="login-tabs">
+      <button class="login-tab active" onclick="switchLoginTab('lehrer',this)">Lehrkraft</button>
+      <button class="login-tab" onclick="switchLoginTab('schueler',this)">Schüler</button>
+    </div>
+
+    <!-- Lehrer Login -->
+    <div class="login-form active" id="lf-lehrer">
+      <div class="err" id="err-lehrer">E-Mail oder Passwort falsch.</div>
+      <div class="field">
+        <label>E-Mail</label>
+        <input type="email" id="l-email" placeholder="lehrer@schule.de" />
+      </div>
+      <div class="field">
+        <label>Passwort</label>
+        <input type="password" id="l-pass" placeholder="••••••••" onkeydown="if(event.key==='Enter')loginLehrer()" />
+      </div>
+      <button class="btn btn-primary btn-full" onclick="loginLehrer()">Einloggen als Lehrkraft</button>
+      <div style="text-align:center;margin-top:14px;font-size:12px;color:var(--text3);">
+        <a href="#" onclick="showSetup()" style="color:var(--accent);">Erste Einrichtung / Supabase verbinden →</a>
+      </div>
+    </div>
+
+    <!-- Schüler Login -->
+    <div class="login-form" id="lf-schueler">
+      <div class="err" id="err-schueler">PIN nicht gefunden. Bitte deinen Lehrer fragen.</div>
+      <p style="font-size:13px;color:var(--text2);margin-bottom:16px;">Gib deinen 4-stelligen PIN ein, den du von deiner Lehrkraft bekommen hast.</p>
+      <div class="pin-row">
+        <input class="pin-digit" id="p0" maxlength="1" inputmode="numeric" oninput="pinNext(0)" onkeydown="pinBack(event,0)" />
+        <input class="pin-digit" id="p1" maxlength="1" inputmode="numeric" oninput="pinNext(1)" onkeydown="pinBack(event,1)" />
+        <input class="pin-digit" id="p2" maxlength="1" inputmode="numeric" oninput="pinNext(2)" onkeydown="pinBack(event,2)" />
+        <input class="pin-digit" id="p3" maxlength="1" inputmode="numeric" oninput="pinNext(3)" onkeydown="pinBack(event,3)" />
+      </div>
+      <button class="btn btn-primary btn-full" style="margin-top:16px;" onclick="loginSchueler()">Einloggen als Schüler</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════
+     SCREEN 2: LEHRER DASHBOARD
+════════════════════════════════════ -->
+<div class="screen" id="screen-lehrer">
+  <aside class="sidebar">
+    <div class="logo-wrap"><h2>LehrerBoard</h2><span id="l-fach-sub">Lehrkraft</span></div>
+    <nav class="nav-group">
+      <div class="nav-section">Übersicht</div>
+      <div class="nav-item active" onclick="lNav('dashboard',this)"><span class="nav-icon">⊞</span>Dashboard</div>
+      <div class="nav-item" onclick="lNav('aufgaben',this)"><span class="nav-icon">✎</span>Aufgaben</div>
+    </nav>
+    <nav class="nav-group">
+      <div class="nav-section">Klassen</div>
+      <div class="nav-item" onclick="lNav('schueler',this)"><span class="nav-icon">◉</span>Schüler & PINs</div>
+      <div class="nav-item" onclick="lNav('lernstand',this)"><span class="nav-icon">↗</span>Lernstand KI</div>
+    </nav>
+    <nav class="nav-group">
+      <div class="nav-section">Aufgaben</div>
+      <div class="nav-item" onclick="lNav('senden',this)"><span class="nav-icon">▷</span>Senden</div>
+      <div class="nav-item" onclick="lNav('bewertungen',this)">
+        <span class="nav-icon">★</span>Bewertungen
+        <span class="nav-badge" id="l-badge">0</span>
+      </div>
+    </nav>
+    <div class="sidebar-footer">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <div class="avatar" style="background:var(--purple-light);color:var(--purple);" id="l-avatar-sb">MK</div>
+        <div>
+          <div style="font-size:13px;font-weight:500;" id="l-name-sb">Lehrkraft</div>
+          <a href="#" onclick="logout()" style="font-size:11px;color:var(--text3);">Abmelden</a>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="main-area">
+    <div class="topbar">
+      <div>
+        <div style="font-size:16px;font-family:'Fraunces';" id="l-page-title">Dashboard</div>
+        <div style="font-size:11.5px;color:var(--text3);" id="l-page-sub"></div>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-sm" onclick="document.getElementById('af-id').value='';openModal('aufgabe')">+ Aufgabe</button>
+        <button class="btn btn-sm btn-primary" onclick="lNav('senden',document.querySelector('.nav-item:nth-child(6)'))">Senden ▷</button>
+      </div>
+    </div>
+
+    <div class="content">
+
+      <!-- DASHBOARD -->
+      <div class="page active" id="lp-dashboard">
+        <div id="setup-area"></div>
+        <div class="stats" id="l-stats">
+          <div class="stat"><div class="stat-lbl">Schüler</div><div class="stat-val" id="ls-schueler">–</div><div class="stat-sub">Gesamt</div></div>
+          <div class="stat"><div class="stat-lbl">Aufgaben</div><div class="stat-val" id="ls-aufgaben">–</div><div class="stat-sub">Aktiv</div></div>
+          <div class="stat"><div class="stat-lbl">Ø Lernstand</div><div class="stat-val" id="ls-lernstand">–</div><div class="stat-sub">Alle Klassen</div></div>
+          <div class="stat"><div class="stat-lbl">Offen</div><div class="stat-val" id="ls-offen">–</div><div class="stat-sub">Bewertungen</div></div>
+        </div>
+        <div class="g2">
+          <div class="card"><div class="card-head"><span class="card-title">Letzte Aufgaben</span><button class="btn btn-ghost btn-sm" onclick="lNav('aufgaben',null)">Alle →</button></div><div id="dash-aufg"></div></div>
+          <div class="card"><div class="card-head"><span class="card-title">Klassen-Lernstand</span></div><div id="dash-ls"></div></div>
+        </div>
+      </div>
+
+      <!-- AUFGABEN -->
+      <div class="page" id="lp-aufgaben">
+        <div class="card">
+          <div class="card-head"><span class="card-title">Alle Aufgaben</span><button class="btn btn-sm btn-primary" onclick="document.getElementById('af-id').value='';openModal('aufgabe')">+ Neu</button></div>
+          <div id="aufg-list"></div>
+        </div>
+      </div>
+
+      <!-- SCHÜLER & PINs -->
+      <div class="page" id="lp-schueler">
+        <div class="card">
+          <div class="card-head">
+            <span class="card-title">Schüler & Login-PINs</span>
+            <button class="btn btn-sm btn-primary" onclick="openModal('schueler')">+ Schüler</button>
+          </div>
+          <p style="font-size:12.5px;color:var(--text2);margin-bottom:14px;">Jeder Schüler bekommt einen automatisch generierten 4-stelligen PIN. Gib ihn persönlich weiter.</p>
+          <table>
+            <thead><tr><th>Name</th><th>Klasse</th><th>PIN</th><th>Lernstand</th><th>Note Ø</th><th></th></tr></thead>
+            <tbody id="sch-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- LERNSTAND KI -->
+      <div class="page" id="lp-lernstand">
+        <div class="setup-banner" style="background:linear-gradient(135deg,#f0ecfb,#edf3fa);">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
+            <span style="font-size:18px;font-family:'Fraunces';color:var(--purple);">KI-Lernstandsanalyse</span>
+            <span style="background:var(--purple);color:white;font-size:10px;font-weight:600;padding:2px 7px;border-radius:10px;">KI</span>
+          </div>
+          <p style="font-size:13px;color:var(--text2);margin-bottom:12px;">Wähle eine Klasse oder einen Schüler für eine automatische Analyse mit Förderempfehlungen.</p>
+          <div id="ki-pills" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;"></div>
+          <button class="btn btn-primary btn-sm" onclick="runKI()">🤖 Analyse starten</button>
+        </div>
+        <div id="ki-output"></div>
+        <div class="card"><div class="card-head"><span class="card-title">Detailübersicht</span></div><div id="ki-table"></div></div>
+      </div>
+
+      <!-- SENDEN -->
+      <div class="page" id="lp-senden">
+        <div class="card">
+          <div class="card-head"><span class="card-title">Aufgabe senden</span></div>
+          <div class="fg"><label>Aufgabe</label><select class="fs" id="send-sel"><option value="">— wählen —</option></select></div>
+          <div class="fg">
+            <label>Empfänger (Klassen oder einzelne Schüler)</label>
+            <div style="border:1px solid var(--border-md);border-radius:var(--r);padding:12px;min-height:52px;" id="send-pills"></div>
+          </div>
+          <div class="fg"><label>Fälligkeitsdatum</label><input class="fi" type="date" id="send-faellig" /></div>
+          <div class="fg"><label>Nachricht (optional)</label><textarea class="ft" id="send-msg" placeholder="z.B. Bitte alle Lösungswege zeigen…"></textarea></div>
+          <div style="display:flex;gap:8px;"><button class="btn btn-primary" onclick="doSend()">Senden ▷</button><button class="btn" onclick="doPreview()">Vorschau</button></div>
+        </div>
+        <div class="card"><div class="card-head"><span class="card-title">Versandhistorie</span></div><div id="send-hist"></div></div>
+      </div>
+
+      <!-- BEWERTUNGEN -->
+      <div class="page" id="lp-bewertungen">
+        <div style="display:flex;justify-content:flex-end;margin-bottom:12px;">
+          <button class="btn btn-sm btn-primary" onclick="openModal('abgabe')">+ Abgabe erfassen</button>
+        </div>
+        <div class="tabs">
+          <button class="tab active" onclick="switchTab('offen',this)">Offen</button>
+          <button class="tab" onclick="switchTab('bewertet',this)">Bewertet</button>
+          <button class="tab" onclick="switchTab('alle',this)">Alle</button>
+        </div>
+        <div class="tc active" id="tc-offen"><div class="card"><div id="bew-offen"></div></div></div>
+        <div class="tc" id="tc-bewertet"><div class="card"><div id="bew-bewertet"></div></div></div>
+        <div class="tc" id="tc-alle"><div class="card"><div id="bew-alle"></div></div></div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════
+     SCREEN 3: SCHÜLER PORTAL
+════════════════════════════════════ -->
+<div class="screen" id="screen-schueler">
+  <aside class="sidebar">
+    <div class="logo-wrap"><h2>LehrerBoard</h2><span>Schüler-Portal</span></div>
+    <nav class="nav-group">
+      <div class="nav-item active" onclick="sNav('meine',this)"><span class="nav-icon">📋</span>Meine Aufgaben</div>
+      <div class="nav-item" onclick="sNav('lernstand',this)"><span class="nav-icon">↗</span>Mein Lernstand</div>
+      <div class="nav-item" onclick="sNav('abgaben',this)"><span class="nav-icon">✓</span>Meine Abgaben</div>
+    </nav>
+    <div class="sidebar-footer">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <div class="avatar" style="background:var(--green-light);color:var(--green);" id="s-avatar">AH</div>
+        <div>
+          <div style="font-size:13px;font-weight:500;" id="s-name-sb">Schüler</div>
+          <a href="#" onclick="logout()" style="font-size:11px;color:var(--text3);">Abmelden</a>
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="main-area">
+    <div class="topbar">
+      <div>
+        <div style="font-size:16px;font-family:'Fraunces';" id="s-page-title">Meine Aufgaben</div>
+        <div style="font-size:11.5px;color:var(--text3);" id="s-page-sub">Klasse <span id="s-klasse-sub"></span></div>
+      </div>
+    </div>
+    <div class="content">
+
+      <!-- MEINE AUFGABEN -->
+      <div class="page active" id="sp-meine">
+        <div class="portal-hero">
+          <h2>Hallo, <span id="s-vorname-hero">Schüler</span>! 👋</h2>
+          <p>Hier sind deine aktuellen Aufgaben. Klicke auf eine, um sie zu bearbeiten.</p>
+        </div>
+        <div id="s-aufg-list"><div class="empty"><div class="empty-icon">📋</div><p>Noch keine Aufgaben für dich.</p></div></div>
+      </div>
+
+      <!-- LERNSTAND -->
+      <div class="page" id="sp-lernstand">
+        <div class="card" style="margin-bottom:16px;">
+          <div class="card-head"><span class="card-title">Dein Lernstand</span></div>
+          <div id="s-ls-content"></div>
+        </div>
+      </div>
+
+      <!-- MEINE ABGABEN -->
+      <div class="page" id="sp-abgaben">
+        <div class="card">
+          <div class="card-head"><span class="card-title">Meine Abgaben & Bewertungen</span></div>
+          <div id="s-abg-list"></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════ MODALS ════════════════════════ -->
+
+<!-- Aufgabe Modal -->
+<div class="overlay" id="m-aufgabe">
+  <div class="modal" style="width:600px;">
+    <div class="modal-title" id="m-aufg-title">Neue Aufgabe</div>
+    <div class="fg"><label>Titel *</label><input class="fi" id="af-titel" placeholder="z.B. Quadratische Gleichungen – Übungsblatt" /></div>
+    <div class="g2">
+      <div class="fg"><label>Fach</label><select class="fs" id="af-fach"><option>Mathematik</option><option>Deutsch</option><option>Englisch</option><option>Chemie</option><option>Physik</option><option>Biologie</option><option>Geschichte</option><option>Geographie</option><option>Sonstiges</option></select></div>
+      <div class="fg"><label>Aufgaben-Typ</label><select class="fs" id="af-typ"><option value="text">Freitext (Schüler schreibt Antwort)</option><option value="luecke">Lückentext</option><option value="datei">Datei-Abgabe</option><option value="info">Nur Info (keine Abgabe)</option></select></div>
+    </div>
+    <div class="fg"><label>Aufgabenstellung *</label><textarea class="ft" id="af-beschr" style="min-height:100px;" placeholder="Beschreibe die Aufgabe genau…"></textarea></div>
+    <div class="fg" id="luecke-hint" style="display:none;">
+      <label>Lückentext (markiere Lücken mit [___])</label>
+      <textarea class="ft" id="af-luecke" placeholder="Beispiel: Die Erde dreht sich um die [___] und braucht dafür [___] Tage." style="min-height:80px;"></textarea>
+      <div style="font-size:11.5px;color:var(--text3);margin-top:4px;">Jedes [___] wird zu einem ausfüllbaren Feld für den Schüler.</div>
+    </div>
+    <div class="fg"><label>Fälligkeitsdatum</label><input class="fi" type="date" id="af-faellig" /></div>
+    <div class="fg">
+      <label>Dateianhänge (optional)</label>
+      <div class="dropz" id="af-drop" onclick="document.getElementById('af-file-inp').click()">
+        <div style="font-size:24px;margin-bottom:6px;">📎</div>
+        <div style="font-size:13px;font-weight:500;">Dateien ablegen oder klicken</div>
+        <div style="font-size:11.5px;margin-top:3px;">PDF, Word, Bilder — max. 10 MB</div>
+      </div>
+      <input type="file" id="af-file-inp" multiple style="display:none;" onchange="addFiles(this.files,'af')" />
+      <div id="af-files" style="margin-top:8px;"></div>
+    </div>
+    <div class="fg"><label>Status</label><select class="fs" id="af-status"><option value="entwurf">Entwurf</option><option value="bereit">Bereit zum Senden</option></select></div>
+    <input type="hidden" id="af-id" />
+    <div class="modal-foot">
+      <button class="btn" onclick="closeModal('aufgabe')">Abbrechen</button>
+      <button class="btn btn-primary" onclick="saveAufgabe()">Speichern</button>
+    </div>
+  </div>
+</div>
+
+<!-- Schüler Modal -->
+<div class="overlay" id="m-schueler">
+  <div class="modal">
+    <div class="modal-title">Schüler hinzufügen</div>
+    <div class="g2">
+      <div class="fg"><label>Vorname *</label><input class="fi" id="sch-vor" /></div>
+      <div class="fg"><label>Nachname *</label><input class="fi" id="sch-nach" /></div>
+    </div>
+    <div class="fg"><label>Klasse *</label><input class="fi" id="sch-kl" placeholder="z.B. 8a" /></div>
+    <div class="fg"><label>Notizen (optional)</label><textarea class="ft" id="sch-notiz" style="min-height:60px;"></textarea></div>
+    <div class="modal-foot">
+      <button class="btn" onclick="closeModal('schueler')">Abbrechen</button>
+      <button class="btn btn-primary" onclick="saveSchueler()">Speichern</button>
+    </div>
+  </div>
+</div>
+
+<!-- Abgabe Modal -->
+<div class="overlay" id="m-abgabe">
+  <div class="modal">
+    <div class="modal-title">Abgabe erfassen</div>
+    <div class="fg"><label>Schüler</label><select class="fs" id="abg-sch"></select></div>
+    <div class="fg"><label>Aufgabe</label><select class="fs" id="abg-auf"></select></div>
+    <div class="fg"><label>Notiz</label><textarea class="ft" id="abg-notiz" style="min-height:60px;"></textarea></div>
+    <div class="modal-foot">
+      <button class="btn" onclick="closeModal('abgabe')">Abbrechen</button>
+      <button class="btn btn-primary" onclick="saveAbgabe()">Speichern</button>
+    </div>
+  </div>
+</div>
+
+<!-- Bewertung Modal -->
+<div class="overlay" id="m-bewertung">
+  <div class="modal">
+    <div class="modal-title">Bewertung</div>
+    <div id="bew-info" style="font-size:13px;color:var(--text2);margin-bottom:14px;padding:10px;background:var(--bg);border-radius:var(--r);"></div>
+    <div class="g2">
+      <div class="fg"><label>Note (1–6)</label><input class="fi" type="number" id="bew-note" min="1" max="6" step="0.5" /></div>
+      <div class="fg"><label>Prozent</label><input class="fi" type="number" id="bew-proz" min="0" max="100" /></div>
+    </div>
+    <div class="fg"><label>Feedback für den Schüler</label><textarea class="ft" id="bew-kom"></textarea></div>
+    <input type="hidden" id="bew-id" />
+    <div class="modal-foot">
+      <button class="btn" onclick="closeModal('bewertung')">Abbrechen</button>
+      <button class="btn btn-primary" onclick="saveBewertung()">Speichern</button>
+    </div>
+  </div>
+</div>
+
+<!-- Aufgabe Bearbeiten (Schüler) -->
+<div class="overlay" id="m-aufg-bearbeiten">
+  <div class="modal" style="width:620px;">
+    <div class="modal-title" id="mab-title"></div>
+    <div id="mab-content"></div>
+    <div class="modal-foot">
+      <button class="btn" onclick="closeModal('aufg-bearbeiten')">Abbrechen</button>
+      <button class="btn btn-primary" id="mab-submit" onclick="submitAufgabe()">Abgabe einreichen ✓</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast-wrap" id="toasts"></div>
+
+<!-- ════════════════════════ SETUP MODAL ════════════════════════ -->
+<div class="overlay" id="m-setup">
+  <div class="modal" style="width:600px;">
+    <div class="modal-title">🛠️ Supabase einrichten</div>
+    <p style="font-size:13px;color:var(--text2);margin-bottom:18px;">Damit Daten dauerhaft gespeichert werden und Schüler von überall drauf zugreifen können, brauchst du eine kostenlose Supabase-Datenbank. Folge diesen Schritten:</p>
+
+    <div class="setup-step"><div class="step-num">1</div><p>Gehe auf <a href="https://supabase.com" target="_blank" style="color:var(--accent);">supabase.com</a> → Konto erstellen (kostenlos) → neues Projekt anlegen.</p></div>
+    <div class="setup-step"><div class="step-num">2</div><p>Im Supabase-Dashboard: <strong>SQL Editor</strong> öffnen und das folgende SQL einfügen und ausführen:</p></div>
+    <pre style="background:var(--surface2);border-radius:var(--r);padding:12px;font-size:11.5px;overflow-x:auto;margin-bottom:14px;color:var(--text);">-- Schüler
+CREATE TABLE schueler (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  vorname text, nachname text, klasse text,
+  pin text UNIQUE, notizen text,
+  lernstand int DEFAULT 0, created_at timestamptz DEFAULT now()
+);
+-- Aufgaben
+CREATE TABLE aufgaben (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  titel text, fach text, beschreibung text,
+  typ text DEFAULT 'text', lueckentext text,
+  faellig date, status text DEFAULT 'entwurf',
+  dateien text[], empfaenger text[],
+  created_at timestamptz DEFAULT now()
+);
+-- Abgaben
+CREATE TABLE abgaben (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  schueler_id uuid REFERENCES schueler(id),
+  aufgabe_id uuid REFERENCES aufgaben(id),
+  antwort text, datei text, notiz text,
+  bewertet boolean DEFAULT false,
+  note numeric, prozent int, kommentar text,
+  created_at timestamptz DEFAULT now()
+);
+-- Versand
+CREATE TABLE versand (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  aufgabe_id uuid, empfaenger text[],
+  nachricht text, created_at timestamptz DEFAULT now()
+);
+-- RLS deaktivieren für einfachen Start
+ALTER TABLE schueler DISABLE ROW LEVEL SECURITY;
+ALTER TABLE aufgaben DISABLE ROW LEVEL SECURITY;
+ALTER TABLE abgaben DISABLE ROW LEVEL SECURITY;
+ALTER TABLE versand DISABLE ROW LEVEL SECURITY;
+
+-- Schema cache neu laden
+SELECT pg_notify('pgrst', 'reload schema');</pre>
+
+    <div class="setup-step"><div class="step-num">3</div><p>Gehe zu <strong>Settings → API</strong> und kopiere die <strong>Project URL</strong> und den <strong>anon public key</strong>.</p></div>
+    <div class="fg"><label>Supabase Project URL</label><input class="fi" id="sb-url" value="https://fexhggdcxhyixukoxugh.supabase.co" /></div>
+    <div class="fg"><label>Supabase Anon Key</label><input class="fi" id="sb-key" value="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZleGhnZ2RjeGh5aXh1a294dWdoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQzODQ4ODcsImV4cCI6MjA4OTk2MDg4N30.Tof_YdqJeHNuMjpy6ir3YVBncIUEtc67NWX5F9CfMh8" /></div>
+
+    <div class="setup-step"><div class="step-num">4</div>
+      <p>Lehrer-Accounts anlegen: Supabase Dashboard → <strong>Authentication → Users → Add user → Create new user</strong>.<br/>
+      Nur diese Accounts können sich als Lehrkraft anmelden. Du kannst dort jederzeit Accounts deaktivieren oder löschen.</p>
+    </div>
+    <div style="background:var(--amber-light);border-radius:var(--r);padding:10px 14px;font-size:12.5px;color:var(--amber);margin-bottom:14px;">
+      ⚠️ <strong>Wichtig:</strong> Unter Authentication → <strong>URL Configuration</strong> → Site URL eintragen (z.B. die URL dieser HTML-Datei oder <code>http://localhost</code>). Sonst schlägt der Login fehl.
+    </div>
+    <div class="modal-foot">
+      <button class="btn" onclick="closeModal('setup')">Schließen</button>
+      <button class="btn btn-primary" onclick="saveSetup()">Verbindung speichern & testen</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════════════
+// CONFIG & STATE
+// ══════════════════════════════════════════════
+let SB = null; // Supabase client
+let currentUser = null; // { role:'lehrer'|'schueler', ...data }
+let attachedFiles = {}; // form -> [files]
+let currentAufgabeId = null; // für Schüler Bearbeitung
+
+const CFG_KEY = 'lb_config';
+const SESSION_KEY = 'lb_session';
+
+function getConfig() { try{return JSON.parse(localStorage.getItem(CFG_KEY)||'null');}catch{return null;} }
+function setConfig(c) { localStorage.setItem(CFG_KEY, JSON.stringify(c)); }
+
+function initSupabase(url, key) {
+  try {
+    SB = window.supabase.createClient(url, key);
+    return true;
+  } catch(e) { return false; }
+}
+
+// Auto-init on load
+(function(){
+  // Supabase direkt eingebaut
+  const SUPABASE_URL = 'https://fexhggdcxhyixukoxugh.supabase.co';
+  const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZleGhnZ2RjeGh5aXh1a294dWdoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQzODQ4ODcsImV4cCI6MjA4OTk2MDg4N30.Tof_YdqJeHNuMjpy6ir3YVBncIUEtc67NWX5F9CfMh8';
+  initSupabase(SUPABASE_URL, SUPABASE_KEY);
+  // Auch in Config speichern falls noch kein Lehrer-Passwort gesetzt
+  const cfg = getConfig();
+  if(!cfg) setConfig({url: SUPABASE_URL, key: SUPABASE_KEY, lemail:'', lpass:''});
+  else if(!cfg.url) setConfig({...cfg, url: SUPABASE_URL, key: SUPABASE_KEY});
+  const sess = JSON.parse(sessionStorage.getItem(SESSION_KEY)||'null');
+  if(sess) { currentUser=sess; showScreen(sess.role); refreshAll(sess.role); }
+})();
+
+// ══════════════════════════════════════════════
+// SCREENS
+// ══════════════════════════════════════════════
+function showScreen(role) {
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById('screen-'+role).classList.add('active');
+}
+function logout() {
+  sessionStorage.removeItem(SESSION_KEY);
+  currentUser=null;
+  if(SB) SB.auth.signOut();
+  showScreen('login');
+  [0,1,2,3].forEach(i=>{ const el=document.getElementById('p'+i); if(el)el.value=''; });
+}
+
+// ══════════════════════════════════════════════
+// LOGIN
+// ══════════════════════════════════════════════
+function switchLoginTab(tab, el) {
+  document.querySelectorAll('.login-tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.login-form').forEach(f=>f.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('lf-'+tab).classList.add('active');
+}
+
+async function loginLehrer() {
+  const email = document.getElementById('l-email').value.trim();
+  const pass = document.getElementById('l-pass').value;
+  const err = document.getElementById('err-lehrer');
+  err.classList.remove('show');
+  if(!SB){showSetup();return;}
+  // Supabase Auth Login
+  const {data, error} = await SB.auth.signInWithPassword({email, password: pass});
+  if(error || !data?.user) {
+    err.textContent = 'E-Mail oder Passwort falsch, oder kein Lehrer-Account vorhanden.';
+    err.classList.add('show');
+    return;
+  }
+  currentUser={role:'lehrer', name:'Lehrkraft', email, uid: data.user.id};
+  sessionStorage.setItem(SESSION_KEY, JSON.stringify(currentUser));
+  showScreen('lehrer');
+  document.getElementById('l-name-sb').textContent=email;
+  document.getElementById('l-avatar-sb').textContent=email[0].toUpperCase();
+  await refreshAll('lehrer');
+}
+
+async function loginSchueler() {
+  const pin = [0,1,2,3].map(i=>document.getElementById('p'+i).value).join('');
+  if(pin.length!==4){toast('⚠️ Bitte alle 4 Stellen eingeben.');return;}
+  const err = document.getElementById('err-schueler');
+  err.classList.remove('show');
+  if(!SB){err.classList.add('show');err.textContent='Keine Verbindung zur Datenbank.';return;}
+  const {data,error} = await SB.from('schueler').select('*').eq('pin',pin).single();
+  if(error||!data){err.classList.add('show');err.textContent='PIN nicht gefunden. Bitte deinen Lehrer fragen.';return;}
+  currentUser={role:'schueler',...data};
+  sessionStorage.setItem(SESSION_KEY, JSON.stringify(currentUser));
+  showScreen('schueler');
+  document.getElementById('s-name-sb').textContent=data.vorname+' '+data.nachname;
+  document.getElementById('s-avatar').textContent=data.vorname[0]+data.nachname[0];
+  document.getElementById('s-vorname-hero').textContent=data.vorname;
+  document.getElementById('s-klasse-sub').textContent=data.klasse;
+  await refreshAll('schueler');
+}
+
+function pinNext(i) {
+  const val=document.getElementById('p'+i).value;
+  if(val&&i<3) document.getElementById('p'+(i+1)).focus();
+  if(i===3&&val) loginSchueler();
+}
+function pinBack(e,i) { if(e.key==='Backspace'&&!document.getElementById('p'+i).value&&i>0) document.getElementById('p'+(i-1)).focus(); }
+
+// ══════════════════════════════════════════════
+// SETUP
+// ══════════════════════════════════════════════
+function showSetup() { openModal('setup'); }
+async function saveSetup() {
+  const url=document.getElementById('sb-url').value.trim();
+  const key=document.getElementById('sb-key').value.trim();
+  if(!url||!key){toast('⚠️ URL und Key eintragen.');return;}
+  if(!initSupabase(url,key)){toast('⚠️ Supabase konnte nicht initialisiert werden.');return;}
+  // Test connection
+  const {error}=await SB.from('schueler').select('id').limit(1);
+  if(error){toast('⚠️ Verbindung fehlgeschlagen: '+error.message);return;}
+  setConfig({url,key});
+  closeModal('setup');
+  toast('✓ Verbindung erfolgreich gespeichert! Lehrer-Accounts über Supabase → Authentication verwalten.');
+}
+
+function renderSetupBanner() {
+  const cfg=getConfig();
+  const el=document.getElementById('setup-area');
+  if(cfg&&SB){el.innerHTML='';return;}
+  el.innerHTML=`<div class="setup-banner" style="cursor:pointer;" onclick="showSetup()">
+    <h3>⚙️ Einrichtung erforderlich</h3>
+    <p style="font-size:13px;color:var(--text2);">Verbinde LehrerBoard mit Supabase, damit alle Daten gespeichert werden und Schüler sich einloggen können. <strong style="color:var(--purple);">Jetzt einrichten →</strong></p>
+  </div>`;
+}
+
+// ══════════════════════════════════════════════
+// HELPERS
+// ══════════════════════════════════════════════
+const uid=()=>crypto.randomUUID?.()??Math.random().toString(36).substr(2,9);
+const fmt=d=>d?new Date(d).toLocaleDateString('de-DE',{day:'2-digit',month:'short',year:'numeric'}):'–';
+const fmtD=d=>{if(!d)return'–';const p=d.split('-');return`${p[2]}.${p[1]}.${p[0]}`;};
+const fachIcon=f=>({Mathematik:'∑',Deutsch:'Aa',Englisch:'En',Chemie:'⚗',Physik:'⚡',Biologie:'🌿',Geschichte:'📜',Geographie:'🌍',Sonstiges:'📄'}[f]||'📄');
+const fachColor=f=>({Mathematik:'background:#EDF3FA;color:#2C5F8A;',Deutsch:'background:#F0ECFB;color:#5A3D95;',Englisch:'background:#EAF5EE;color:#1E7A50;',Chemie:'background:#FDF3E2;color:#8C5A10;',Physik:'background:#FDF0F0;color:#962828;',Biologie:'background:#EAF5EE;color:#1E7A50;'}[f]||'background:#F2F1EC;color:#6A6354;');
+const noteClass=n=>{if(!n)return'g1';if(n<=1.5)return'g1';if(n<=2.5)return'g2';if(n<=3.5)return'g3';return'g4';};
+const genPin=()=>Math.floor(1000+Math.random()*9000).toString();
+const statusBadge=s=>({entwurf:'<span class="badge b-gray">Entwurf</span>',bereit:'<span class="badge b-blue">Bereit</span>',gesendet:'<span class="badge b-green">Gesendet</span>'}[s]||'');
+const typBadge=t=>({text:'<span class="badge b-blue">✎ Freitext</span>',luecke:'<span class="badge b-purple">☰ Lückentext</span>',datei:'<span class="badge b-amber">📎 Datei</span>',info:'<span class="badge b-gray">ℹ Info</span>'}[t]||'');
+
+// LOCAL FALLBACK (wenn kein Supabase)
+let LOCAL = {
+  schueler: JSON.parse(localStorage.getItem('lb_schueler')||'[]'),
+  aufgaben: JSON.parse(localStorage.getItem('lb_aufgaben')||'[]'),
+  abgaben:  JSON.parse(localStorage.getItem('lb_abgaben')||'[]'),
+  versand:  JSON.parse(localStorage.getItem('lb_versand')||'[]'),
+};
+function saveLocal(k) { localStorage.setItem('lb_'+k, JSON.stringify(LOCAL[k])); }
+
+async function dbGet(table, filter={}) {
+  if(SB) {
+    let q=SB.from(table).select('*');
+    for(const [k,v] of Object.entries(filter)) q=q.eq(k,v);
+    const {data,error}=await q;
+    if(error) throw error;
+    return data||[];
+  }
+  let d=[...LOCAL[table]];
+  for(const [k,v] of Object.entries(filter)) d=d.filter(r=>r[k]===v);
+  return d;
+}
+async function dbInsert(table, row) {
+  if(SB){
+    // Remove id if present to let Supabase generate it, then re-add if needed
+    const insertRow = {...row};
+    if(!insertRow.id) insertRow.id = uid();
+    const {data,error}=await SB.from(table).insert(insertRow).select();
+    if(error){
+      console.error('Supabase insert error:', error);
+      throw new Error(error.message + (error.hint ? ' — Hinweis: '+error.hint : ''));
+    }
+    return (data&&data[0])||insertRow;
+  }
+  row.id=row.id||uid();row.created_at=new Date().toISOString();
+  LOCAL[table].push(row);saveLocal(table);return row;
+}
+async function dbUpdate(table, id, updates) {
+  if(SB){const{error}=await SB.from(table).update(updates).eq('id',id);if(error)throw error;return;}
+  const idx=LOCAL[table].findIndex(r=>r.id===id);
+  if(idx>-1){LOCAL[table][idx]={...LOCAL[table][idx],...updates};saveLocal(table);}
+}
+async function dbDelete(table, id) {
+  if(SB){const{error}=await SB.from(table).delete().eq('id',id);if(error)throw error;return;}
+  LOCAL[table]=LOCAL[table].filter(r=>r.id!==id);saveLocal(table);
+}
+
+// ══════════════════════════════════════════════
+// NAVIGATION
+// ══════════════════════════════════════════════
+const lTitles={dashboard:['Dashboard','Dein Unterrichts-Überblick'],aufgaben:['Aufgaben','Erstellen & verwalten'],schueler:['Schüler & PINs','Zugangscodes verwalten'],lernstand:['KI-Lernstandsanalyse','Automatische Förderanalyse'],senden:['Aufgabe senden','Gezielt an Schüler verteilen'],bewertungen:['Bewertungen','Abgaben benoten']};
+
+async function lNav(page,el) {
+  document.querySelectorAll('#screen-lehrer .page').forEach(p=>p.classList.remove('active'));
+  document.getElementById('lp-'+page).classList.add('active');
+  document.querySelectorAll('#screen-lehrer .nav-item').forEach(n=>n.classList.remove('active'));
+  if(el)el.classList.add('active');
+  const t=lTitles[page]||[page,''];
+  document.getElementById('l-page-title').textContent=t[0];
+  document.getElementById('l-page-sub').textContent=t[1];
+  if(page==='dashboard')await renderLDashboard();
+  if(page==='aufgaben')await renderAufgaben();
+  if(page==='schueler')await renderSchueler();
+  if(page==='lernstand')renderKISetup();
+  if(page==='senden')await renderSenden();
+  if(page==='bewertungen')await renderBewertungen();
+}
+
+async function sNav(page,el) {
+  document.querySelectorAll('#screen-schueler .page').forEach(p=>p.classList.remove('active'));
+  document.getElementById('sp-'+page).classList.add('active');
+  document.querySelectorAll('#screen-schueler .nav-item').forEach(n=>n.classList.remove('active'));
+  if(el)el.classList.add('active');
+  const titles={meine:'Meine Aufgaben',lernstand:'Mein Lernstand',abgaben:'Meine Abgaben'};
+  document.getElementById('s-page-title').textContent=titles[page]||page;
+  if(page==='meine')await renderSchuelerAufgaben();
+  if(page==='lernstand')await renderSchuelerLernstand();
+  if(page==='abgaben')await renderSchuelerAbgaben();
+}
+
+async function refreshAll(role) {
+  if(role==='lehrer'){await renderLDashboard();}
+  if(role==='schueler'){await renderSchuelerAufgaben();}
+}
+
+// ══════════════════════════════════════════════
+// LEHRER: DASHBOARD
+// ══════════════════════════════════════════════
+async function renderLDashboard() {
+  renderSetupBanner();
+  try {
+    const [schueler,aufgaben,abgaben]=await Promise.all([dbGet('schueler'),dbGet('aufgaben'),dbGet('abgaben')]);
+    document.getElementById('ls-schueler').textContent=schueler.length;
+    document.getElementById('ls-aufgaben').textContent=aufgaben.filter(a=>a.status!=='entwurf').length;
+    const mitLS=schueler.filter(s=>s.lernstand>0);
+    const avgLS=mitLS.length?Math.round(mitLS.reduce((a,b)=>a+b.lernstand,0)/mitLS.length):0;
+    document.getElementById('ls-lernstand').textContent=avgLS?avgLS+'%':'–';
+    const offen=abgaben.filter(a=>!a.bewertet).length;
+    document.getElementById('ls-offen').textContent=offen;
+    document.getElementById('l-badge').textContent=offen;
+
+    // Aufgaben
+    const daEl=document.getElementById('dash-aufg');
+    const top=aufgaben.slice(0,4);
+    daEl.innerHTML=top.length?top.map(a=>`
+      <div class="list-item">
+        <div class="li-icon" style="${fachColor(a.fach)}">${fachIcon(a.fach)}</div>
+        <div class="li-info"><div class="li-name">${a.titel}</div><div class="li-sub">${a.fach} · ${a.faellig?fmtD(a.faellig):'kein Datum'} ${typBadge(a.typ)}</div></div>
+        ${statusBadge(a.status)}
+      </div>`).join(''):'<div class="empty"><p>Keine Aufgaben.</p></div>';
+
+    // Lernstand per Klasse
+    const klassen=[...new Set(schueler.map(s=>s.klasse))].sort();
+    const clrs=['#2C5F8A','#5A3D95','#1E7A50','#8C5A10'];
+    const lsEl=document.getElementById('dash-ls');
+    lsEl.innerHTML=klassen.length?klassen.map((k,i)=>{
+      const ks=schueler.filter(s=>s.klasse===k);
+      const avg=ks.length?Math.round(ks.reduce((a,b)=>a+b.lernstand,0)/ks.length):0;
+      return `<div style="margin-bottom:14px;">
+        <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px;">
+          <span style="font-weight:500;">Klasse ${k} <span style="color:var(--text3);font-weight:400;">(${ks.length})</span></span>
+          <span style="color:var(--text2);">${avg}%</span>
+        </div>
+        <div class="pbar"><div class="pbar-fill" style="width:${avg}%;background:${clrs[i%clrs.length]};"></div></div>
+      </div>`;
+    }).join(''):'<div class="empty"><p>Noch keine Schüler.</p></div>';
+  } catch(e){ console.error(e); }
+}
+
+// ══════════════════════════════════════════════
+// LEHRER: AUFGABEN
+// ══════════════════════════════════════════════
+async function renderAufgaben() {
+  const aufgaben=await dbGet('aufgaben');
+  const abgaben=await dbGet('abgaben');
+  const schueler=await dbGet('schueler');
+  const el=document.getElementById('aufg-list');
+  if(!aufgaben.length){el.innerHTML='<div class="empty"><div class="empty-icon">✎</div><p>Noch keine Aufgaben erstellt.</p></div>';return;}
+  // Store aufgaben globally for editing
+  window._aufgabenCache = {};
+  aufgaben.forEach(a => { window._aufgabenCache[a.id] = a; });
+  el.innerHTML=aufgaben.map(a=>{
+    const abg=abgaben.filter(x=>x.aufgabe_id===a.id);
+    const dateienHtml = (a.dateien||[]).map(d=>`<span style="font-size:11px;color:var(--text2);">📎 ${d}</span>`).join(' ');
+    return `<div class="list-item">
+      <div class="li-icon" style="${fachColor(a.fach)}">${fachIcon(a.fach)}</div>
+      <div class="li-info">
+        <div class="li-name">${a.titel}</div>
+        <div class="li-sub">${a.fach} · ${a.faellig?fmtD(a.faellig):'–'} · ${typBadge(a.typ)}</div>
+        ${dateienHtml?`<div style="margin-top:3px;">${dateienHtml}</div>`:''}
+      </div>
+      <div class="li-right">${statusBadge(a.status)}<span style="font-size:11px;color:var(--text3);">${abg.length} Abgaben</span></div>
+      <div style="display:flex;gap:6px;margin-left:8px;">
+        <button class="btn btn-sm btn-ghost" onclick="editAufgabeById('${a.id}')">✎</button>
+        <button class="btn btn-sm btn-danger" onclick="delAufgabe('${a.id}')">✕</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+document.getElementById('af-typ').addEventListener('change',function(){
+  document.getElementById('luecke-hint').style.display=this.value==='luecke'?'block':'none';
+});
+
+function editAufgabeById(id) {
+  const a = window._aufgabenCache?.[id];
+  if(!a){ toast('Aufgabe nicht gefunden, bitte Seite neu laden.'); return; }
+  editAufgabe(a);
+}
+
+function editAufgabe(a) {
+  document.getElementById('af-id').value=a.id;
+  document.getElementById('m-aufg-title').textContent='Aufgabe bearbeiten';
+  document.getElementById('af-titel').value=a.titel||'';
+  document.getElementById('af-fach').value=a.fach||'Mathematik';
+  document.getElementById('af-typ').value=a.typ||'text';
+  document.getElementById('af-beschr').value=a.beschreibung||'';
+  document.getElementById('af-luecke').value=a.lueckentext||'';
+  document.getElementById('af-faellig').value=a.faellig||'';
+  document.getElementById('af-status').value=a.status||'entwurf';
+  document.getElementById('luecke-hint').style.display=a.typ==='luecke'?'block':'none';
+  // Show existing files
+  attachedFiles['af']=[];
+  window._existingFiles = a.dateien||[];
+  renderFileList('af');
+  openModal('aufgabe');
+}
+
+async function uploadDateien(files) {
+  if(!files.length) return [];
+  if(!SB) { toast('⚠️ Keine Supabase-Verbindung.'); return files.map(f=>f.name); }
+  const urls = [];
+  for(const f of files) {
+    const safeName = f.name.replace(/[^a-zA-Z0-9._-]/g,'_');
+    const path = `aufgaben/${Date.now()}_${safeName}`;
+    try {
+      const {data,error} = await SB.storage.from('dateien').upload(path, f, {upsert:true});
+      if(error) {
+        console.error('Upload error:', error);
+        if(error.message.includes('Bucket not found')||error.message.includes('bucket')) {
+          toast('⚠️ Storage Bucket fehlt! Supabase → Storage → New bucket → Name: "dateien" → Public aktivieren.');
+        } else {
+          toast('Upload-Fehler: ' + error.message);
+        }
+        urls.push(f.name); // fallback: just name
+      } else {
+        const {data:urlData} = SB.storage.from('dateien').getPublicUrl(path);
+        urls.push(urlData.publicUrl);
+      }
+    } catch(e) {
+      console.error(e);
+      urls.push(f.name);
+    }
+  }
+  return urls;
+}
+
+async function saveAufgabe() {
+  const titel=document.getElementById('af-titel').value.trim();
+  if(!titel){toast('⚠️ Titel eingeben.');return;}
+  const id=document.getElementById('af-id').value;
+  // Keep existing files + add new ones
+  const existingFiles = window._existingFiles||[];
+  const newFiles = attachedFiles['af']||[];
+  let alleDateien = [...existingFiles];
+  if(newFiles.length) {
+    toast('Dateien werden hochgeladen…');
+    const uploaded = await uploadDateien(newFiles);
+    alleDateien = [...alleDateien, ...uploaded];
+  }
+  const data={
+    titel, fach:document.getElementById('af-fach').value,
+    typ:document.getElementById('af-typ').value,
+    beschreibung:document.getElementById('af-beschr').value,
+    lueckentext:document.getElementById('af-luecke').value,
+    faellig:document.getElementById('af-faellig').value||null,
+    status:document.getElementById('af-status').value,
+    dateien:alleDateien,
+    empfaenger:id?(window._aufgabenCache?.[id]?.empfaenger||[]):[],
+  };
+  try {
+    if(id){await dbUpdate('aufgaben',id,data);}
+    else{await dbInsert('aufgaben',{id:uid(),...data});}
+    closeModal('aufgabe');
+    document.getElementById('af-id').value='';
+    window._existingFiles=[];
+    attachedFiles['af']=[];
+    toast('✓ Aufgabe gespeichert');
+    await renderAufgaben();await renderLDashboard();
+  } catch(e){toast('Fehler: '+e.message);}
+}
+
+async function delAufgabe(id) {
+  if(!confirm('Aufgabe löschen? Alle zugehörigen Abgaben werden ebenfalls gelöscht.'))return;
+  try {
+    // Zuerst abhängige Abgaben löschen (Foreign Key Constraint)
+    const abgaben = await dbGet('abgaben');
+    const zugehoerigeAbgaben = abgaben.filter(x => x.aufgabe_id === id);
+    for(const ab of zugehoerigeAbgaben) {
+      await dbDelete('abgaben', ab.id);
+    }
+    // Dann die Aufgabe selbst löschen
+    await dbDelete('aufgaben', id);
+    // Cache bereinigen
+    if(window._aufgabenCache) delete window._aufgabenCache[id];
+    toast('✓ Aufgabe gelöscht');
+    await renderAufgaben(); await renderLDashboard();
+  } catch(e) {
+    console.error(e);
+    toast('⚠️ Löschen fehlgeschlagen: ' + e.message);
+  }
+}
+
+// ══════════════════════════════════════════════
+// LEHRER: SCHÜLER
+// ══════════════════════════════════════════════
+async function renderSchueler() {
+  const schueler=await dbGet('schueler');
+  const abgaben=await dbGet('abgaben');
+  const tb=document.getElementById('sch-tbody');
+  if(!schueler.length){tb.innerHTML='<tr><td colspan="6"><div class="empty"><p>Noch keine Schüler.</p></div></td></tr>';return;}
+  tb.innerHTML=schueler.map(s=>{
+    const bew=abgaben.filter(a=>a.schueler_id===s.id&&a.bewertet);
+    const avgN=bew.length?(bew.reduce((a,b)=>a+(b.note||0),0)/bew.length).toFixed(1):null;
+    return `<tr>
+      <td><div style="display:flex;align-items:center;gap:8px;">
+        <div class="avatar" style="background:var(--purple-light);color:var(--purple);width:28px;height:28px;font-size:11px;">${s.vorname[0]}${s.nachname[0]}</div>
+        <span style="font-weight:500;">${s.vorname} ${s.nachname}</span>
+      </div></td>
+      <td><span class="badge b-gray">${s.klasse}</span></td>
+      <td><div class="pin-display" style="font-size:14px;padding:6px 12px;letter-spacing:.15em;">${s.pin}</div></td>
+      <td style="min-width:120px;">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <div class="pbar" style="flex:1;"><div class="pbar-fill" style="width:${s.lernstand||0}%"></div></div>
+          <span style="font-size:12px;color:var(--text2);">${s.lernstand||0}%</span>
+        </div>
+      </td>
+      <td><div class="grade ${noteClass(avgN)}">${avgN||'–'}</div></td>
+      <td><button class="btn btn-sm btn-danger" onclick="delSchueler('${s.id}')">✕</button></td>
+    </tr>`;
+  }).join('');
+}
+
+async function saveSchueler() {
+  const v=document.getElementById('sch-vor').value.trim();
+  const n=document.getElementById('sch-nach').value.trim();
+  const k=document.getElementById('sch-kl').value.trim();
+  if(!v||!n||!k){toast('⚠️ Vor-, Nachname und Klasse sind Pflichtfelder.');return;}
+  const pin=genPin();
+  const row={id:uid(),vorname:v,nachname:n,klasse:k,pin:pin,notizen:document.getElementById('sch-notiz').value||'',lernstand:0};
+  try {
+    await dbInsert('schueler',row);
+    closeModal('schueler');
+    ['sch-vor','sch-nach','sch-kl','sch-notiz'].forEach(id=>{document.getElementById(id).value='';});
+    toast('Schüler gespeichert! PIN: '+pin+' — bitte notieren.');
+    await renderSchueler();
+    await renderLDashboard();
+  } catch(e){
+    console.error(e);
+    if(e.message&&e.message.includes('schema')){
+      toast('Supabase Schema-Fehler: Settings → API → Reload schema cache klicken, dann nochmal.');
+    } else {
+      toast('Fehler: '+e.message);
+    }
+  }
+}
+
+async function delSchueler(id) {
+  if(!confirm('Schüler wirklich löschen? Alle Abgaben bleiben erhalten.'))return;
+  await dbDelete('schueler',id);
+  toast('Schüler gelöscht');
+  await renderSchueler();await renderLDashboard();
+}
+
+// ══════════════════════════════════════════════
+// LEHRER: KI-LERNSTAND
+// ══════════════════════════════════════════════
+let kiSelected=null;
+
+function renderKISetup() {
+  dbGet('schueler').then(schueler=>{
+    dbGet('abgaben').then(abgaben=>{
+      const klassen=[...new Set(schueler.map(s=>s.klasse))].sort();
+      const pills=document.getElementById('ki-pills');
+      pills.innerHTML=[
+        `<div class="badge b-blue" style="cursor:pointer;padding:5px 12px;font-size:12.5px;" onclick="kiSelect(null,this)">Alle</div>`,
+        ...klassen.map(k=>`<div class="badge b-gray" style="cursor:pointer;padding:5px 12px;font-size:12.5px;" onclick="kiSelect('k:${k}',this)">Klasse ${k}</div>`),
+        ...schueler.map(s=>`<div class="badge b-gray" style="cursor:pointer;padding:5px 12px;font-size:12.5px;" onclick="kiSelect('s:${s.id}',this)">${s.vorname} ${s.nachname}</div>`),
+      ].join('');
+      renderKITable(schueler,abgaben);
+    });
+  });
+}
+
+function kiSelect(val,el) {
+  kiSelected=val;
+  document.querySelectorAll('#ki-pills .badge').forEach(b=>{b.className='badge b-gray';b.style.cursor='pointer';b.style.padding='5px 12px';b.style.fontSize='12.5px';});
+  el.className='badge b-blue';el.style.cursor='pointer';el.style.padding='5px 12px';el.style.fontSize='12.5px';
+}
+
+function renderKITable(schueler,abgaben) {
+  const el=document.getElementById('ki-table');
+  if(!schueler.length){el.innerHTML='<div class="empty"><p>Keine Schüler.</p></div>';return;}
+  el.innerHTML=`<table>
+    <thead><tr><th>Schüler</th><th>Klasse</th><th>Lernstand</th><th>Abgaben</th><th>Note Ø</th><th>Status</th></tr></thead>
+    <tbody>${schueler.map(s=>{
+      const abg=abgaben.filter(a=>a.schueler_id===s.id);
+      const bew=abg.filter(a=>a.bewertet);
+      const avg=bew.length?(bew.reduce((a,b)=>a+(b.note||0),0)/bew.length).toFixed(1):null;
+      const ls=s.lernstand||0;
+      const badge=ls>=80?'<span class="badge b-green">Gut</span>':ls>=60?'<span class="badge b-blue">Solide</span>':ls>=40?'<span class="badge b-amber">Förderbedarf</span>':'<span class="badge b-red">Dringend</span>';
+      return `<tr>
+        <td>${s.vorname} ${s.nachname}</td>
+        <td>${s.klasse}</td>
+        <td><div style="display:flex;align-items:center;gap:8px;"><div class="pbar" style="width:80px;"><div class="pbar-fill" style="width:${ls}%;"></div></div><span>${ls}%</span></div></td>
+        <td>${abg.length}</td>
+        <td><div class="grade ${noteClass(avg)}">${avg||'–'}</div></td>
+        <td>${badge}</td>
+      </tr>`;
+    }).join('')}</tbody>
+  </table>`;
+}
+
+async function runKI() {
+  const schueler=await dbGet('schueler');
+  const abgaben=await dbGet('abgaben');
+  if(!schueler.length){toast('⚠️ Keine Schüler vorhanden.');return;}
+  let gruppe=schueler, label='Alle Klassen';
+  if(kiSelected?.startsWith('k:')){const k=kiSelected.slice(2);gruppe=schueler.filter(s=>s.klasse===k);label=`Klasse ${k}`;}
+  if(kiSelected?.startsWith('s:')){const id=kiSelected.slice(2);gruppe=schueler.filter(s=>s.id===id);label=gruppe[0]?.vorname+' '+gruppe[0]?.nachname;}
+  const daten=gruppe.map(s=>{
+    const abg=abgaben.filter(a=>a.schueler_id===s.id);
+    const bew=abg.filter(a=>a.bewertet&&a.note);
+    return{name:`${s.vorname} ${s.nachname}`,klasse:s.klasse,lernstand:s.lernstand,abgaben:abg.length,bewertet:bew.length,avgNote:bew.length?(bew.reduce((a,b)=>a+b.note,0)/bew.length).toFixed(1):'–',notizen:s.notizen};
+  });
+  const prompt=`Du bist ein erfahrener Pädagoge. Analysiere diese Lernstandsdaten für ${label} und erstelle eine strukturierte Einschätzung auf Deutsch:\n\n${JSON.stringify(daten,null,2)}\n\nErstelle:\n1. Gesamteinschätzung (2-3 Sätze)\n2. Stärken\n3. Förderbedarfe & konkrete Maßnahmen\n4. Prioritäten für die Lehrkraft\n\nAntworte in HTML mit <p> und <ul><li>. Maximal 300 Wörter. Sei konkret und handlungsorientiert.`;
+  const out=document.getElementById('ki-output');
+  out.innerHTML=`<div class="setup-banner"><div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;"><span style="font-family:'Fraunces';font-size:16px;color:var(--purple);">Analysiere ${label}…</span><span style="background:var(--purple);color:white;font-size:10px;font-weight:600;padding:2px 7px;border-radius:10px;">KI</span></div><div style="display:flex;gap:5px;"><div style="width:8px;height:8px;border-radius:50%;background:var(--purple);animation:fadeUp 1s infinite;"></div><div style="width:8px;height:8px;border-radius:50%;background:var(--purple);animation:fadeUp 1s .2s infinite;"></div><div style="width:8px;height:8px;border-radius:50%;background:var(--purple);animation:fadeUp 1s .4s infinite;"></div></div></div>`;
+  try {
+    const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:1000,messages:[{role:'user',content:prompt}]})});
+    const data=await res.json();
+    const text=data.content?.filter(c=>c.type==='text').map(c=>c.text).join('')||'Keine Antwort.';
+    out.innerHTML=`<div class="setup-banner"><div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;"><span style="font-family:'Fraunces';font-size:16px;color:var(--purple);">KI-Analyse: ${label}</span><span style="background:var(--purple);color:white;font-size:10px;padding:2px 7px;border-radius:10px;">KI</span></div><div style="font-size:13px;color:var(--text2);line-height:1.7;">${text}</div></div>`;
+  } catch(e){out.innerHTML=`<div class="setup-banner"><p style="color:var(--red);">Fehler: ${e.message}</p></div>`;}
+}
+
+// ══════════════════════════════════════════════
+// LEHRER: SENDEN
+// ══════════════════════════════════════════════
+async function renderSenden() {
+  const aufgaben=await dbGet('aufgaben');
+  const schueler=await dbGet('schueler');
+  const versand=await dbGet('versand');
+  const klassen=[...new Set(schueler.map(s=>s.klasse))].sort();
+
+  const sel=document.getElementById('send-sel');
+  sel.innerHTML='<option value="">— wählen —</option>'+aufgaben.filter(a=>a.status!=='gesendet').map(a=>`<option value="${a.id}">${a.titel}</option>`).join('');
+
+  const pills=document.getElementById('send-pills');
+  pills.innerHTML=[
+    ...klassen.map(k=>`<div class="badge b-gray" style="cursor:pointer;margin:3px;padding:5px 12px;font-size:12.5px;" data-k="${k}" onclick="this.classList.toggle('b-blue');this.classList.toggle('b-gray')">Klasse ${k}</div>`),
+    ...schueler.map(s=>`<div class="badge b-gray" style="cursor:pointer;margin:3px;padding:5px 12px;font-size:12.5px;" data-s="${s.id}" onclick="this.classList.toggle('b-blue');this.classList.toggle('b-gray')">${s.vorname} ${s.nachname}</div>`),
+  ].join('');
+
+  const hist=document.getElementById('send-hist');
+  if(!versand.length){hist.innerHTML='<div class="empty"><p>Noch nichts gesendet.</p></div>';return;}
+  hist.innerHTML=versand.slice().reverse().map(v=>{
+    const a=aufgaben.find(x=>x.id===v.aufgabe_id);
+    return `<div class="list-item">
+      <div class="li-icon" style="${fachColor(a?.fach||'')}">${fachIcon(a?.fach||'')}</div>
+      <div class="li-info"><div class="li-name">${a?.titel||'Gelöschte Aufgabe'}</div><div class="li-sub">An: ${(v.empfaenger||[]).join(', ')} · ${fmt(v.created_at)}</div></div>
+      <span class="badge b-green">Gesendet</span>
+    </div>`;
+  }).join('');
+}
+
+async function doSend() {
+  const aufgId=document.getElementById('send-sel').value;
+  if(!aufgId){toast('⚠️ Aufgabe wählen.');return;}
+  const sel=[...document.querySelectorAll('#send-pills .b-blue')];
+  if(!sel.length){toast('⚠️ Mindestens einen Empfänger wählen.');return;}
+  const empfaenger=sel.map(p=>p.dataset.k||p.dataset.s);
+  try {
+    await dbUpdate('aufgaben',aufgId,{status:'gesendet',empfaenger});
+    await dbInsert('versand',{id:uid(),aufgabe_id:aufgId,empfaenger:sel.map(p=>p.textContent.trim()),nachricht:document.getElementById('send-msg').value});
+    toast('✓ Aufgabe gesendet!');
+    await renderSenden();await renderLDashboard();
+  } catch(e){toast('Fehler: '+e.message);}
+}
+
+function doPreview() {
+  const aufgId=document.getElementById('send-sel').value;
+  const sel=[...document.querySelectorAll('#send-pills .b-blue')].map(p=>p.textContent.trim());
+  alert(`VORSCHAU\n\nEmpfänger: ${sel.join(', ')||'(keine)'}\nNachricht: ${document.getElementById('send-msg').value||'–'}`);
+}
+
+// ══════════════════════════════════════════════
+// LEHRER: BEWERTUNGEN
+// ══════════════════════════════════════════════
+async function renderBewertungen() {
+  const [abgaben,schueler,aufgaben]=await Promise.all([dbGet('abgaben'),dbGet('schueler'),dbGet('aufgaben')]);
+
+  function abgCard(ab) {
+    const s=schueler.find(x=>x.id===ab.schueler_id);
+    const a=aufgaben.find(x=>x.id===ab.aufgabe_id);
+    return `<div style="display:flex;align-items:center;gap:10px;background:var(--bg);border-radius:var(--r);padding:10px 12px;margin-bottom:6px;">
+      <div class="avatar" style="background:var(--purple-light);color:var(--purple);width:30px;height:30px;font-size:11px;">${(s?.vorname||'?')[0]}${(s?.nachname||'?')[0]}</div>
+      <div style="flex:1;min-width:0;">
+        <div style="font-weight:500;font-size:13px;">${s?.vorname} ${s?.nachname}</div>
+        <div style="font-size:11.5px;color:var(--text3);">${a?.titel||'?'} · ${fmt(ab.created_at)}</div>
+        ${ab.antwort?`<div style="font-size:12px;color:var(--text2);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:300px;">"${ab.antwort}"</div>`:''}
+        ${ab.kommentar?`<div style="font-size:12px;color:var(--green);margin-top:2px;">✓ ${ab.kommentar}</div>`:''}
+      </div>
+      ${ab.bewertet
+        ?`<div class="grade ${noteClass(ab.note)}">${ab.note||'–'}</div>`
+        :`<button class="btn btn-sm btn-primary" onclick="openBewModal('${ab.id}')">Bewerten</button>`
+      }
+    </div>`;
+  }
+
+  const offen=abgaben.filter(a=>!a.bewertet);
+  const bewertet=abgaben.filter(a=>a.bewertet);
+  document.getElementById('bew-offen').innerHTML=offen.length?offen.map(abgCard).join(''):'<div class="empty"><div class="empty-icon">✓</div><p>Alle bewertet!</p></div>';
+  document.getElementById('bew-bewertet').innerHTML=bewertet.length?bewertet.map(abgCard).join(''):'<div class="empty"><p>Noch keine.</p></div>';
+  document.getElementById('bew-alle').innerHTML=abgaben.length?abgaben.map(abgCard).join(''):'<div class="empty"><p>Noch keine Abgaben.</p></div>';
+}
+
+async function openBewModal(id) {
+  const ab=(await dbGet('abgaben')).find(x=>x.id===id);
+  const s=(await dbGet('schueler')).find(x=>x.id===ab?.schueler_id);
+  const a=(await dbGet('aufgaben')).find(x=>x.id===ab?.aufgabe_id);
+  document.getElementById('bew-id').value=id;
+  document.getElementById('bew-note').value=ab?.note||'';
+  document.getElementById('bew-proz').value=ab?.prozent||'';
+  document.getElementById('bew-kom').value=ab?.kommentar||'';
+  document.getElementById('bew-info').innerHTML=`<strong>${s?.vorname} ${s?.nachname}</strong> — ${a?.titel}<br><span style="color:var(--text3);">Eingereicht: ${fmt(ab?.created_at)}</span>${ab?.antwort?`<br><em style="font-size:12px;">"${ab.antwort.slice(0,120)}${ab.antwort.length>120?'…':''}"</em>`:''}`;
+  openModal('bewertung');
+}
+
+async function saveAbgabe() {
+  const sId=document.getElementById('abg-sch').value;
+  const aId=document.getElementById('abg-auf').value;
+  if(!sId||!aId){toast('⚠️ Felder ausfüllen.');return;}
+  try {
+    await dbInsert('abgaben',{id:uid(),schueler_id:sId,aufgabe_id:aId,notiz:document.getElementById('abg-notiz').value,bewertet:false});
+    closeModal('abgabe');toast('✓ Abgabe erfasst');
+    await renderBewertungen();
+  } catch(e){toast('Fehler: '+e.message);}
+}
+
+async function saveBewertung() {
+  const id=document.getElementById('bew-id').value;
+  const note=parseFloat(document.getElementById('bew-note').value);
+  const proz=parseInt(document.getElementById('bew-proz').value);
+  if(!note||note<1||note>6){toast('⚠️ Note (1–6) eingeben.');return;}
+  try {
+    await dbUpdate('abgaben',id,{bewertet:true,note,prozent:proz||null,kommentar:document.getElementById('bew-kom').value});
+    // Update Lernstand
+    const abgaben=await dbGet('abgaben');
+    const ab=abgaben.find(x=>x.id===id);
+    if(ab){
+      const bewert=abgaben.filter(a=>a.schueler_id===ab.schueler_id&&a.bewertet&&a.prozent);
+      if(bewert.length){
+        const ls=Math.round(bewert.reduce((a,b)=>a+b.prozent,0)/bewert.length);
+        await dbUpdate('schueler',ab.schueler_id,{lernstand:ls});
+      }
+    }
+    closeModal('bewertung');toast('✓ Bewertet & Lernstand aktualisiert');
+    await renderBewertungen();await renderLDashboard();
+  } catch(e){toast('Fehler: '+e.message);}
+}
+
+// ══════════════════════════════════════════════
+// SCHÜLER PORTAL
+// ══════════════════════════════════════════════
+async function renderSchuelerAufgaben() {
+  if(!currentUser)return;
+  const aufgaben=await dbGet('aufgaben');
+  const abgaben=await dbGet('abgaben');
+  const klasse=currentUser.klasse;
+  // Aufgaben die für den Schüler sind
+  const meineAufg=aufgaben.filter(a=>a.status==='gesendet'&&(
+    (a.empfaenger||[]).includes(klasse)||(a.empfaenger||[]).includes(currentUser.id)
+  ));
+  const el=document.getElementById('s-aufg-list');
+  if(!meineAufg.length){el.innerHTML='<div class="empty"><div class="empty-icon">📋</div><p>Noch keine Aufgaben für dich.</p></div>';return;}
+  el.innerHTML=meineAufg.map(a=>{
+    const abg=abgaben.find(x=>x.aufgabe_id===a.id&&x.schueler_id===currentUser.id);
+    const erledigt=!!abg;
+    return `<div class="aufgabe-card${erledigt?' erledigt':''}" onclick="openAufgabe('${a.id}')">
+      <div class="task-type-pill" style="${fachColor(a.fach)}">${fachIcon(a.fach)} ${a.fach}</div>
+      ${typBadge(a.typ)}
+      <h3 style="font-size:17px;font-family:'Fraunces';margin:8px 0 4px;">${a.titel}</h3>
+      <p style="font-size:12.5px;color:var(--text3);">Fällig: ${a.faellig?fmtD(a.faellig):'–'}</p>
+      ${erledigt
+        ?`<div style="display:flex;align-items:center;gap:6px;margin-top:10px;"><span class="badge b-green">✓ Eingereicht</span>${abg.bewertet?`<span class="badge b-blue">Note: ${abg.note}</span>`:''}</div>`
+        :`<div style="margin-top:10px;"><span class="badge b-amber">Offen</span></div>`
+      }
+    </div>`;
+  }).join('');
+}
+
+async function openAufgabe(id) {
+  const aufgaben=await dbGet('aufgaben');
+  const abgaben=await dbGet('abgaben');
+  const a=aufgaben.find(x=>x.id===id);
+  if(!a)return;
+  currentAufgabeId=id;
+  const abg=abgaben.find(x=>x.aufgabe_id===id&&x.schueler_id===currentUser.id);
+
+  document.getElementById('mab-title').textContent=a.titel;
+  const dateienHtml = (a.dateien||[]).length ? `<div style="margin-top:10px;border-top:1px solid var(--border);padding-top:10px;">
+    <div style="font-size:12px;color:var(--text3);margin-bottom:6px;">Anhänge vom Lehrer:</div>
+    ${(a.dateien||[]).map(url=>{
+      const rawName=url.startsWith('http')?new URL(url).pathname.split('/').pop():url.split('/').pop();
+      const name=decodeURIComponent(rawName).replace(/^\d+_/,'');
+      const isUrl=url.startsWith('http');
+      return isUrl
+        ? `<a href="${url}" target="_blank" download="${name}" style="display:inline-flex;align-items:center;gap:6px;background:var(--accent-light);color:var(--accent);padding:5px 12px;border-radius:6px;font-size:12.5px;text-decoration:none;margin:3px;">📎 ${name} ⬇</a>`
+        : `<span style="display:inline-flex;align-items:center;gap:6px;background:var(--surface2);color:var(--text2);padding:5px 12px;border-radius:6px;font-size:12.5px;margin:3px;">📎 ${name}</span>`;
+    }).join('')}
+  </div>` : '';
+  let html=`<div style="background:var(--bg);border-radius:var(--r);padding:14px;margin-bottom:16px;">
+    <div style="font-size:12px;color:var(--text3);margin-bottom:6px;">${a.fach} ${a.faellig?'· Fällig '+fmtD(a.faellig):''}</div>
+    <p style="font-size:13.5px;color:var(--text2);line-height:1.7;">${a.beschreibung||''}</p>
+    ${dateienHtml}
+  </div>`;
+
+  if(abg) {
+    html+=`<div style="background:var(--green-light);border-radius:var(--r);padding:14px;">
+      <div style="font-weight:500;color:var(--green);margin-bottom:6px;">✓ Bereits eingereicht</div>
+      ${abg.antwort?`<p style="font-size:13px;color:var(--text2);">${abg.antwort}</p>`:''}
+      ${abg.bewertet?`<div style="margin-top:10px;"><span class="badge b-blue">Note: ${abg.note}</span>${abg.kommentar?`<p style="font-size:12.5px;color:var(--text2);margin-top:6px;">"${abg.kommentar}"</p>`:''}</div>`:'<p style="font-size:12px;color:var(--green);margin-top:6px;">Noch nicht bewertet.</p>'}
+    </div>`;
+    document.getElementById('mab-submit').style.display='none';
+  } else {
+    document.getElementById('mab-submit').style.display='';
+    if(a.typ==='text') {
+      html+=`<div class="abgabe-area"><label style="font-size:12px;font-weight:500;color:var(--text2);display:block;margin-bottom:6px;">Deine Antwort</label><textarea class="ft" id="s-antwort" style="min-height:140px;" placeholder="Schreibe deine Antwort hier…"></textarea></div>`;
+    } else if(a.typ==='luecke') {
+      const ltext=a.lueckentext||'';
+      let i=0;
+      const rendered=ltext.replace(/\[___\]/g,()=>`<input class="lueckentext" id="lk${i++}" placeholder="…" size="10" />`);
+      html+=`<div style="font-size:14px;line-height:2.2;color:var(--text);margin:12px 0;">${rendered}</div>`;
+    } else if(a.typ==='datei') {
+      html+=`<div class="abgabe-area"><div class="dropz" onclick="document.getElementById('s-file-inp').click()"><div style="font-size:22px;">📎</div><div style="font-size:13px;font-weight:500;">Datei hochladen</div></div><input type="file" id="s-file-inp" style="display:none;" onchange="document.getElementById('s-file-name').textContent='✓ '+this.files[0]?.name" /><div id="s-file-name" style="font-size:12px;color:var(--green);margin-top:6px;"></div></div>`;
+    } else {
+      html+=`<p style="font-size:13px;color:var(--green);">✓ Diese Aufgabe erfordert keine Abgabe.</p>`;
+      document.getElementById('mab-submit').textContent='Als gelesen markieren ✓';
+    }
+  }
+  document.getElementById('mab-content').innerHTML=html;
+  openModal('aufg-bearbeiten');
+}
+
+async function submitAufgabe() {
+  const aufgaben=await dbGet('aufgaben');
+  const a=aufgaben.find(x=>x.id===currentAufgabeId);
+  if(!a)return;
+  let antwort='';
+  if(a.typ==='text') antwort=document.getElementById('s-antwort')?.value||'';
+  if(a.typ==='luecke'){
+    const felder=[...document.querySelectorAll('.lueckentext')];
+    antwort=felder.map((f,i)=>`[${i+1}]: ${f.value}`).join(', ');
+  }
+  if(a.typ==='datei') antwort=document.getElementById('s-file-name')?.textContent||'Datei hochgeladen';
+  if(a.typ==='info') antwort='Gelesen';
+  try {
+    await dbInsert('abgaben',{id:uid(),schueler_id:currentUser.id,aufgabe_id:currentAufgabeId,antwort,bewertet:false});
+    closeModal('aufg-bearbeiten');
+    toast('✓ Abgabe eingereicht!');
+    await renderSchuelerAufgaben();
+  } catch(e){toast('Fehler: '+e.message);}
+}
+
+async function renderSchuelerLernstand() {
+  if(!currentUser)return;
+  const abgaben=await dbGet('abgaben');
+  const aufgaben=await dbGet('aufgaben');
+  const meineAbg=abgaben.filter(a=>a.schueler_id===currentUser.id);
+  const bew=meineAbg.filter(a=>a.bewertet);
+  const avgNote=bew.length?(bew.reduce((a,b)=>a+(b.note||0),0)/bew.length).toFixed(1):null;
+  const ls=currentUser.lernstand||0;
+  const el=document.getElementById('s-ls-content');
+  el.innerHTML=`
+    <div style="display:flex;align-items:center;gap:20px;margin-bottom:20px;">
+      <div style="flex:1;">
+        <div style="font-size:13px;color:var(--text3);margin-bottom:6px;">Dein Lernstand</div>
+        <div class="pbar" style="height:10px;"><div class="pbar-fill" style="width:${ls}%;"></div></div>
+        <div style="font-size:12px;color:var(--text2);margin-top:5px;">${ls}%</div>
+      </div>
+      <div style="text-align:center;">
+        <div style="font-size:36px;font-family:'Fraunces';">${avgNote||'–'}</div>
+        <div style="font-size:11px;color:var(--text3);">Ø Note</div>
+      </div>
+    </div>
+    <div class="g3">
+      <div class="stat"><div class="stat-lbl">Aufgaben</div><div class="stat-val">${meineAbg.length}</div><div class="stat-sub">Eingereicht</div></div>
+      <div class="stat"><div class="stat-lbl">Bewertet</div><div class="stat-val">${bew.length}</div><div class="stat-sub">Von Lehrkraft</div></div>
+      <div class="stat"><div class="stat-lbl">Offen</div><div class="stat-val">${meineAbg.length-bew.length}</div><div class="stat-sub">Noch ausstehend</div></div>
+    </div>
+    ${bew.length?`<div style="margin-top:16px;"><div style="font-size:13px;font-weight:500;margin-bottom:10px;">Letzte Bewertungen</div>${bew.slice(-3).reverse().map(ab=>{
+      const a=aufgaben.find(x=>x.id===ab.aufgabe_id);
+      return `<div style="display:flex;align-items:center;gap:10px;background:var(--bg);border-radius:var(--r);padding:9px 12px;margin-bottom:6px;">
+        <div class="li-info"><div class="li-name">${a?.titel||'?'}</div><div class="li-sub">${fmt(ab.created_at)}</div>${ab.kommentar?`<div style="font-size:12px;color:var(--green);">"${ab.kommentar}"</div>`:''}</div>
+        <div class="grade ${noteClass(ab.note)}">${ab.note}</div>
+      </div>`;
+    }).join('')}</div>`:''}
+  `;
+}
+
+async function renderSchuelerAbgaben() {
+  if(!currentUser)return;
+  const abgaben=await dbGet('abgaben');
+  const aufgaben=await dbGet('aufgaben');
+  const mine=abgaben.filter(a=>a.schueler_id===currentUser.id);
+  const el=document.getElementById('s-abg-list');
+  if(!mine.length){el.innerHTML='<div class="empty"><div class="empty-icon">📋</div><p>Noch keine Abgaben.</p></div>';return;}
+  el.innerHTML=mine.map(ab=>{
+    const a=aufgaben.find(x=>x.id===ab.aufgabe_id);
+    return `<div style="display:flex;align-items:center;gap:10px;background:var(--bg);border-radius:var(--r);padding:10px 12px;margin-bottom:6px;">
+      <div class="li-info">
+        <div class="li-name">${a?.titel||'?'}</div>
+        <div class="li-sub">${fmt(ab.created_at)}</div>
+        ${ab.antwort?`<div style="font-size:12px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:280px;">"${ab.antwort}"</div>`:''}
+        ${ab.kommentar?`<div style="font-size:12px;color:var(--green);">Feedback: "${ab.kommentar}"</div>`:''}
+      </div>
+      ${ab.bewertet?`<div class="grade ${noteClass(ab.note)}">${ab.note}</div>`:'<span class="badge b-amber">Ausstehend</span>'}
+    </div>`;
+  }).join('');
+}
+
+// ══════════════════════════════════════════════
+// MODAL HELPERS
+// ══════════════════════════════════════════════
+function openModal(name) {
+  if(name==='abgabe'){
+    dbGet('schueler').then(s=>{document.getElementById('abg-sch').innerHTML=s.map(x=>`<option value="${x.id}">${x.vorname} ${x.nachname}</option>`).join('');});
+    dbGet('aufgaben').then(a=>{document.getElementById('abg-auf').innerHTML=a.filter(x=>x.status==='gesendet').map(x=>`<option value="${x.id}">${x.titel}</option>`).join('');});
+    document.getElementById('abg-notiz').value='';
+  }
+  if(name==='aufgabe'){
+    // Only reset if opening a NEW aufgabe (not when called from editAufgabe)
+    if(!document.getElementById('af-id').value) {
+      document.getElementById('m-aufg-title').textContent='Neue Aufgabe';
+      document.getElementById('af-titel').value='';
+      document.getElementById('af-beschr').value='';
+      document.getElementById('af-luecke').value='';
+      document.getElementById('af-faellig').value='';
+      document.getElementById('af-status').value='entwurf';
+      document.getElementById('af-typ').value='text';
+      document.getElementById('luecke-hint').style.display='none';
+      attachedFiles['af']=[];
+      window._existingFiles=[];
+      renderFileList('af');
+    }
+  }
+  document.getElementById('m-'+name).classList.add('open');
+}
+function closeModal(name){document.getElementById('m-'+name).classList.remove('open');}
+document.querySelectorAll('.overlay').forEach(o=>o.addEventListener('click',e=>{if(e.target===o)o.classList.remove('open');}));
+
+// ══════════════════════════════════════════════
+// FILES
+// ══════════════════════════════════════════════
+function addFiles(files,key) {
+  if(!attachedFiles[key])attachedFiles[key]=[];
+  for(const f of files)if(!attachedFiles[key].find(x=>x.name===f.name))attachedFiles[key].push({name:f.name,size:f.size});
+  renderFileList(key);
+}
+function renderFileList(key) {
+  const el=document.getElementById(key+'-files');
+  if(!el)return;
+  const existing=(window._existingFiles||[]).map((url,i)=>{
+    const name=url.split('/').pop().replace(/^\d+_/,'');
+    const isUrl=url.startsWith('http');
+    return `<span class="file-chip" style="background:var(--green-light);color:var(--green);">✓ ${name} <span class="fc-rm" style="color:var(--green);" onclick="rmExisting(${i})">✕</span></span>`;
+  }).join('');
+  const newFiles=(attachedFiles[key]||[]).map((f,i)=>`<span class="file-chip">📄 ${f.name} <span class="fc-rm" onclick="rmFile('${key}',${i})">✕</span></span>`).join('');
+  el.innerHTML=existing+newFiles;
+}
+function rmExisting(i){
+  if(window._existingFiles) window._existingFiles.splice(i,1);
+  renderFileList('af');
+}
+function rmFile(key,i){attachedFiles[key].splice(i,1);renderFileList(key);}
+const dz=document.getElementById('af-drop');
+dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('over');});
+dz.addEventListener('dragleave',()=>dz.classList.remove('over'));
+dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('over');addFiles(e.dataTransfer.files,'af');});
+
+// ══════════════════════════════════════════════
+// TABS & TOAST
+// ══════════════════════════════════════════════
+function switchTab(id,el){
+  document.querySelectorAll('.tc').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.tabs .tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('tc-'+id).classList.add('active');
+  if(el)el.classList.add('active');
+}
+function toast(msg,dur=3000){
+  const el=document.createElement('div');el.className='toast';el.textContent=msg;
+  const w=document.getElementById('toasts');w.appendChild(el);
+  setTimeout(()=>{el.style.opacity='0';el.style.transition='opacity .3s';setTimeout(()=>el.remove(),300);},dur);
+}
+</script>
+</body>
+</html>
