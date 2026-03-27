@@ -665,16 +665,13 @@ function initSupabase(url, key) {
   } catch(e) { return false; }
 }
 
+// ── Supabase Zugangsdaten (fest eingebaut – kein Setup nötig) ──
+const SUPABASE_URL = 'https://fexhggdcxhyixukoxugh.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZleGhnZ2RjeGh5aXh1a294dWdoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQzODQ4ODcsImV4cCI6MjA4OTk2MDg4N30.Tof_YdqJeHNuMjpy6ir3YVBncIUEtc67NWX5F9CfMh8';
+
 // Auto-init on load
 (function(){
-  // Supabase direkt eingebaut
-  const SUPABASE_URL = 'https://fexhggdcxhyixukoxugh.supabase.co';
-  const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZleGhnZ2RjeGh5aXh1a294dWdoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQzODQ4ODcsImV4cCI6MjA4OTk2MDg4N30.Tof_YdqJeHNuMjpy6ir3YVBncIUEtc67NWX5F9CfMh8';
   initSupabase(SUPABASE_URL, SUPABASE_KEY);
-  // Auch in Config speichern falls noch kein Lehrer-Passwort gesetzt
-  const cfg = getConfig();
-  if(!cfg) setConfig({url: SUPABASE_URL, key: SUPABASE_KEY, lemail:'', lpass:''});
-  else if(!cfg.url) setConfig({...cfg, url: SUPABASE_URL, key: SUPABASE_KEY});
   const sess = JSON.parse(sessionStorage.getItem(SESSION_KEY)||'null');
   if(sess) { currentUser=sess; showScreen(sess.role); refreshAll(sess.role); }
 })();
@@ -755,16 +752,13 @@ function pinBack(e,i) { if(e.key==='Backspace'&&!document.getElementById('p'+i).
 // ══════════════════════════════════════════════
 function showSetup() { openModal('setup'); }
 async function saveSetup() {
-  const url=document.getElementById('sb-url').value.trim();
-  const key=document.getElementById('sb-key').value.trim();
-  if(!url||!key){toast('⚠️ URL und Key eintragen.');return;}
+  const url=document.getElementById('sb-url').value.trim()||SUPABASE_URL;
+  const key=document.getElementById('sb-key').value.trim()||SUPABASE_KEY;
   if(!initSupabase(url,key)){toast('⚠️ Supabase konnte nicht initialisiert werden.');return;}
-  // Test connection
   const {error}=await SB.from('schueler').select('id').limit(1);
   if(error){toast('⚠️ Verbindung fehlgeschlagen: '+error.message);return;}
-  setConfig({url,key});
   closeModal('setup');
-  toast('✓ Verbindung erfolgreich gespeichert! Lehrer-Accounts über Supabase → Authentication verwalten.');
+  toast('✓ Verbindung erfolgreich!');
 }
 
 function renderSetupBanner() {
@@ -1230,7 +1224,8 @@ async function doSend() {
   if(!aufgId){toast('⚠️ Aufgabe wählen.');return;}
   const sel=[...document.querySelectorAll('#send-pills .b-blue')];
   if(!sel.length){toast('⚠️ Mindestens einen Empfänger wählen.');return;}
-  const empfaenger=sel.map(p=>p.dataset.k||p.dataset.s);
+  // Store klassen with prefix "k:" and schüler IDs with prefix "s:" for unambiguous matching
+  const empfaenger=sel.map(p=>p.dataset.k ? 'k:'+p.dataset.k : 's:'+p.dataset.s);
   try {
     await dbUpdate('aufgaben',aufgId,{status:'gesendet',empfaenger});
     await dbInsert('versand',{id:uid(),aufgabe_id:aufgId,empfaenger:sel.map(p=>p.textContent.trim()),nachricht:document.getElementById('send-msg').value});
@@ -1329,9 +1324,13 @@ async function renderSchuelerAufgaben() {
   const aufgaben=await dbGet('aufgaben');
   const abgaben=await dbGet('abgaben');
   const klasse=currentUser.klasse;
-  // Aufgaben die für den Schüler sind
+  // Aufgaben die für den Schüler sind (Klasse mit "k:" Prefix oder Schüler-ID mit "s:" Prefix)
   const meineAufg=aufgaben.filter(a=>a.status==='gesendet'&&(
-    (a.empfaenger||[]).includes(klasse)||(a.empfaenger||[]).includes(currentUser.id)
+    (a.empfaenger||[]).includes('k:'+klasse)||
+    (a.empfaenger||[]).includes('s:'+currentUser.id)||
+    // Rückwärtskompatibilität: alte Einträge ohne Prefix
+    (a.empfaenger||[]).includes(klasse)||
+    (a.empfaenger||[]).includes(currentUser.id)
   ));
   const el=document.getElementById('s-aufg-list');
   if(!meineAufg.length){el.innerHTML='<div class="empty"><div class="empty-icon">📋</div><p>Noch keine Aufgaben für dich.</p></div>';return;}
